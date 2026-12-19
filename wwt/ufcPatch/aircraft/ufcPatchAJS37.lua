@@ -31,6 +31,29 @@ local ARG_DATA_SELECTOR = 200
 local ARG_DATA_IN_OUT = 201
 local ARG_WEAPON_SELECTOR = 264
 local ARG_ALT_SOURCE = 324
+local ARG_WEAPON_INTERVAL = 265
+
+-- How long option 3 shows the weapon interval after the interval knob moves.
+local INTERVAL_SHOW_SECONDS = 2
+
+-- Weapon interval selector (Siktningvaljare), index 0..10 (value * 10).
+-- Values from the module's bindings: 0.0 = 60 m ... 1.0 = VÄ.
+local WEAPON_INTERVAL = {
+    [0] = "60M",
+    [1] = "50M",
+    [2] = "40M",
+    [3] = "30M",
+    [4] = "25M",
+    [5] = "20M",
+    [6] = "15M",
+    [7] = "10M",
+    [8] = "HO",   -- HÖ
+    [9] = "RAKT",
+    [10] = "VA",  -- VÄ
+}
+
+local lastIntervalIdx = nil
+local intervalShowUntil = 0
 
 -- Master mode selector, index 0..6 (value * 6)
 local MASTER_MODES = {
@@ -117,6 +140,20 @@ function ufcPatchAJS37.generateUFCData()
     local selector, selectorIdx = lookup(DATA_SELECTOR, selectorRaw, 10)
     local weapon, weaponIdx = lookup(WEAPON_SELECTOR, weaponRaw, 10)
 
+    -- When the interval knob moves, option 3 shows the interval for a moment
+    -- instead of the weapon selector. End-stop readings are clamped to 0..10.
+    local intervalRaw = MainPanel:get_argument_value(ARG_WEAPON_INTERVAL)
+    local intervalIdx = math.max(0, math.min(10, math.floor(intervalRaw * 10 + 0.5)))
+    local now = (LoGetModelTime and LoGetModelTime()) or os.clock()
+    if lastIntervalIdx ~= nil and intervalIdx ~= lastIntervalIdx then
+        intervalShowUntil = now + INTERVAL_SHOW_SECONDS
+    end
+    lastIntervalIdx = intervalIdx
+    local option3 = weapon
+    if now < intervalShowUntil then
+        option3 = WEAPON_INTERVAL[intervalIdx]
+    end
+
     local inOut = (inOutRaw > 0.5) and "IN" or "UT"
 
     local baro = altSourceRaw > 0.5
@@ -134,9 +171,9 @@ function ufcPatchAJS37.generateUFCData()
     if ufcPatchAJS37.debug then
         -- Switch positions only: speed, altitude and digits change too often to log.
         local msg = string.format(
-            "AJS37 master=%.3f(%d) selector=%.3f(%d) inOut=%.3f weapon=%.3f(%d) altSource=%.3f(%s)",
+            "AJS37 master=%.3f(%d) selector=%.3f(%d) inOut=%.3f weapon=%.3f(%d) altSource=%.3f(%s) interval=%.3f(%d)",
             masterRaw, masterIdx, selectorRaw, selectorIdx, inOutRaw,
-            weaponRaw, weaponIdx, altSourceRaw, baro and "LD" or "RHM")
+            weaponRaw, weaponIdx, altSourceRaw, baro and "LD" or "RHM", intervalRaw, intervalIdx)
         if msg ~= lastDebug then
             log.write("WWT", log.INFO, msg)
             lastDebug = msg
@@ -149,7 +186,7 @@ function ufcPatchAJS37.generateUFCData()
         scratchPadNumbers = digits,
         option1 = selector,
         option2 = masterMode,
-        option3 = weapon,
+        option3 = option3,
         option4 = fit4(speedKph),
         option5 = fit4(altitude),
         com1 = "",
