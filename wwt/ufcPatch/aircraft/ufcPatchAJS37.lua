@@ -55,14 +55,17 @@ local DATA_SELECTOR = {
     [6] = "AKT",  -- AKT POS
 }
 
--- Weapon selector (J/A valjare), index 0..5 (value * 10)
+-- Weapon selector (J/A valjare), index 0..5 (value * 10). The knob can also
+-- report -0.1 at the SJÖ end and 0.6 at the IR-RB end, confirmed in-sim.
 local WEAPON_SELECTOR = {
+    [-1] = "SJO", -- SJÖ/PLAN (end-stop reading)
     [0] = "SJO",  -- SJÖ/PLAN
     [1] = "RB75", -- RB75/MARK/DYK
     [2] = "RR",   -- LUFT/RR
     [3] = "AKAN", -- AKAN/JAKT
     [4] = "ATT",  -- ATTACK
     [5] = "IRRB", -- IR-RB
+    [6] = "IRRB", -- IR-RB (end-stop reading)
 }
 
 local lastDebug = nil
